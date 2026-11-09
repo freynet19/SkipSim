@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkipSim.Core", "SkipSim.Cor
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkipSim.Strategies", "SkipSim.Strategies\SkipSim.Strategies.csproj", "{31216931-C2F6-414D-84B5-119B31ED9F9B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkipSim.Worker", "SkipSim.Worker\SkipSim.Worker.csproj", "{1454C114-0549-4080-9A7A-BB3EEF0B08BA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -52,6 +54,18 @@ Global
 		{31216931-C2F6-414D-84B5-119B31ED9F9B}.Release|x64.Build.0 = Release|Any CPU
 		{31216931-C2F6-414D-84B5-119B31ED9F9B}.Release|x86.ActiveCfg = Release|Any CPU
 		{31216931-C2F6-414D-84B5-119B31ED9F9B}.Release|x86.Build.0 = Release|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Debug|x64.Build.0 = Debug|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Debug|x86.Build.0 = Debug|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Release|x64.ActiveCfg = Release|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Release|x64.Build.0 = Release|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Release|x86.ActiveCfg = Release|Any CPU
+		{1454C114-0549-4080-9A7A-BB3EEF0B08BA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

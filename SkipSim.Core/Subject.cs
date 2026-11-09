@@ -12,7 +12,7 @@ public enum Subject
 
 public static class Subjects
 {
-    public static readonly Subject[] All = Enum.GetValues<Subject>();
+    public static readonly IReadOnlyList<Subject> All = Enum.GetValues<Subject>();
 
-    public static int Count => All.Length;
+    public static int Count => All.Count;
 }

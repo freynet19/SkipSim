@@ -1,0 +1,17 @@
+﻿{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "SkipSim.Worker — AlwaysAttend": {
+      "commandName": "Project",
+      "commandLineArgs": "--strategy always-attend"
+    },
+    "SkipSim.Worker — AlwaysSkip": {
+      "commandName": "Project",
+      "commandLineArgs": "--strategy always-skip"
+    },
+    "SkipSim.Worker — AlwaysAttend (fast)": {
+      "commandName": "Project",
+      "commandLineArgs": "--strategy always-attend --interval 00:00:00.2"
+    }
+  }
+}

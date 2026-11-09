@@ -8,35 +8,30 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        Console.OutputEncoding = new UTF8Encoding(false);
-
-        var strategyArg = args.Length >= 2 && args[0] == "--strategy" ? args[1].ToLowerInvariant() : null;
-        var strategy = ResolveStrategy(strategyArg);
+        var strategyArg = args.Length >= 2 && args[0] == "--strategy" ? args[1] : null;
+        var strategy = StrategyCatalog.Create(strategyArg);
         if (strategy is null)
         {
             Console.Error.WriteLine($"Unknown strategy: {strategyArg ?? "(none)"}");
-            Console.Error.WriteLine("Usage: SkipSim.Cli --strategy <always-attend|always-skip>");
+            Console.Error.WriteLine($"Usage: SkipSim.Cli --strategy <{string.Join("|", StrategyCatalog.Names)}>");
             return 1;
         }
 
         Console.WriteLine($"Strategy: {strategy.Name}");
         Console.WriteLine();
 
-        var result = new SemesterEngine().Run(strategy);
+        var rng = new Random();
+        var semester = new Semester(strategy, new Teachers(new RandomRuleProvider(rng).GetRules(), rng));
+        var days = new List<DayResult>();
+        while (!semester.IsOver)
+            days.Add(semester.PlayDay());
 
-        PrintDayTable(result);
-        PrintSummary(result);
+        PrintDayTable(days);
+        PrintSummary(semester);
         return 0;
     }
 
-    private static ISkipStrategy? ResolveStrategy(string? name) => name switch
-    {
-        "always-attend" => new AlwaysAttendStrategy(),
-        "always-skip" => new AlwaysSkipStrategy(),
-        _ => null
-    };
-
-    private static void PrintDayTable(SemesterResult result)
+    private static void PrintDayTable(IEnumerable<DayResult> days)
     {
         const int dayWidth = 5;
         const int lessonWidth = 8;
@@ -51,12 +46,12 @@ public static class Program
         var sb = new StringBuilder();
         sb.AppendLine(border).AppendLine(header).AppendLine(border);
 
-        for (var day = 0; day < result.History.Length; day++)
+        foreach (var day in days)
         {
             sb.AppendLine(Row(
-                Right(day + 1, dayWidth),
-                result.History[day].Select(lesson => Center(Cell(lesson), lessonWidth)),
-                Right(result.TotalPleasureByDay[day], totalWidth)));
+                Right(day.Day + 1, dayWidth),
+                day.Lessons.Select(lesson => Center(lesson.Code, lessonWidth)),
+                Right(day.TotalPleasure, totalWidth)));
             sb.AppendLine(border);
         }
 
@@ -66,24 +61,16 @@ public static class Program
     private static string Row(string day, IEnumerable<string> lessons, string total) =>
         $"|{day}|{string.Join("|", lessons)}|{total}|";
 
-    // A = attended, S = skipped; second part: A = asked, - = not asked, X = caught skipping.
-    private static string Cell(LessonResult lesson)
-    {
-        if (lesson.Attended)
-            return lesson.WasAsked == true ? "A/A" : "A/-";
-        return lesson.Caught ? "S/X" : "S";
-    }
-
-    private static void PrintSummary(SemesterResult result)
+    private static void PrintSummary(Semester semester)
     {
         const string title = "Semester finished!";
         var lines = new[]
         {
-            $"Strategy:          {result.StrategyName}",
-            $"Days played:       {result.DaysPlayed}",
-            $"Expelled:          {result.Expelled}",
-            $"Total pleasure:    {result.TotalPleasure}",
-            $"Avg pleasure/day:  {result.AveragePleasurePerDay:F2}"
+            $"Strategy:          {semester.StrategyName}",
+            $"Days played:       {semester.DaysPlayed}",
+            $"Expelled:          {semester.Expelled}",
+            $"Total pleasure:    {semester.TotalPleasure}",
+            $"Avg pleasure/day:  {semester.AveragePleasurePerDay:F2}"
         };
 
         var contentWidth = lines.Append(title).Max(line => line.Length);
