@@ -7,6 +7,10 @@
     "SkipSim.Cli — AlwaysSkip": {
       "commandName": "Project",
       "commandLineArgs": "--strategy always-skip"
+    },
+    "SkipSim.Cli — QuietStreak": {
+      "commandName": "Project",
+      "commandLineArgs": "--strategy quiet-streak"
     }
   }
 }

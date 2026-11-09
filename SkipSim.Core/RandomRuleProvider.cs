@@ -1,12 +1,12 @@
 namespace SkipSim.Core;
 
-public class RandomRuleProvider : ITeacherRuleProvider
+public sealed class RandomRuleProvider : ITeacherRuleProvider
 {
     private static readonly TeacherRuleType[] RuleTypes = Enum.GetValues<TeacherRuleType>();
 
-    private readonly Random _rng;
+    private readonly IRandomSource _random;
 
-    public RandomRuleProvider(Random? rng = null) => _rng = rng ?? new Random();
+    public RandomRuleProvider(IRandomSource random) => _random = random;
 
     public TeacherRule[] GetRules()
     {
@@ -18,7 +18,7 @@ public class RandomRuleProvider : ITeacherRuleProvider
 
     private TeacherRule CreateRandomRule()
     {
-        var type = RuleTypes[_rng.Next(RuleTypes.Length)];
+        var type = RuleTypes[_random.Next(RuleTypes.Length)];
         if (type == TeacherRuleType.Random50)
             return new TeacherRule(type);
 
@@ -35,5 +35,5 @@ public class RandomRuleProvider : ITeacherRuleProvider
         return new TeacherRule(type, conditionA, conditionB);
     }
 
-    private Subject RandomSubject() => Subjects.All[_rng.Next(Subjects.Count)];
+    private Subject RandomSubject() => Subjects.All[_random.Next(Subjects.Count)];
 }

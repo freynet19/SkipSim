@@ -14,10 +14,13 @@
 
 | Проект | Что внутри |
 |---|---|
-| `SkipSim.Core` | Доменная модель: семестр, играемый по одному дню (`Semester`), преподаватели и их правила (`Teachers`), контракт стратегии `ISkipStrategy` / `IReadOnlyStudentHistory`. Без NuGet-зависимостей |
-| `SkipSim.Strategies` | Стратегии студента: `AlwaysAttend`, `AlwaysSkip`. Без NuGet-зависимостей |
+| `SkipSim.Core` | Доменная модель: семестр, играемый по одному дню (`Semester`), преподаватели и их правила (`Teachers`), источник случайности `IRandomSource`, контракт стратегии `ISkipStrategy` / `IReadOnlyStudentHistory`. Без NuGet-зависимостей |
+| `SkipSim.Strategies` | Стратегии студента: `AlwaysAttend`, `AlwaysSkip`, `QuietStreak`. Без NuGet-зависимостей |
 | `SkipSim.Cli` | Консольное приложение (лаба 1) |
 | `SkipSim.Worker` | Приложение на Generic Host (лаба 2) |
+| `SkipSim.Tests` | Unit-тесты на xUnit (лаба 3) |
+
+Стратегии в `Cli` и `Worker` выбираются по имени: `always-attend`, `always-skip`, `quiet-streak`.
 
 ## Лаба 1: консольное приложение
 
@@ -28,7 +31,7 @@ dotnet run --project SkipSim.Cli -- --strategy always-attend
 dotnet run --project SkipSim.Cli -- --strategy always-skip
 ```
 
-В Rider то же самое запускается готовыми профилями `SkipSim.Cli — AlwaysAttend` / `SkipSim.Cli — AlwaysSkip`.
+В Rider то же самое запускается готовыми профилями `SkipSim.Cli — …` (по одному на каждую стратегию).
 
 ## Лаба 2: Generic Host
 
@@ -39,7 +42,7 @@ dotnet run --project SkipSim.Worker -- --strategy always-skip
 dotnet run --project SkipSim.Worker -- --strategy always-attend --interval 00:00:00.2 --seed 42
 ```
 
-Настройки по умолчанию лежат в `SkipSim.Worker/appsettings.json` (секция `Simulation`); `--strategy`, `--interval` и `--seed` их переопределяют. В Rider есть профили `SkipSim.Worker — …`, включая быстрый (новый день каждые 0.2 с).
+Настройки по умолчанию лежат в `SkipSim.Worker/appsettings.json` (секция `Simulation`); `--strategy`, `--interval` и `--seed` их переопределяют. В Rider есть профили `SkipSim.Worker — …` для каждой стратегии: обычный и быстрый (новый день каждые 0.2 с).
 
 Сервисы, подключённые через DI:
 
@@ -47,12 +50,30 @@ dotnet run --project SkipSim.Worker -- --strategy always-attend --interval 00:00
 |---|---|
 | `ISkipStrategy` | Стратегия студента, выбирается по имени из настроек |
 | `ITeacherRuleProvider` → `RandomRuleProvider` | Случайные правила преподавателей в начале семестра |
-| `Random` | Общий источник случайности (с `seed` — воспроизводимый прогон) |
+| `IRandomSource` → `SystemRandomSource` | Общий источник случайности (с `seed` — воспроизводимый прогон) |
 | `Teachers`, `Semester` | Состояние текущего семестра |
 | `TimeProvider` | Часы для интервала между днями |
 | `IDayReporter` → `ConsoleDayReporter` | Вывод в консоль |
 | `SimulationWorker` | Фоновый сервис: играет день, ждёт интервал, останавливает приложение по окончании семестра |
 | `KeyPressWatcher` | Фоновый сервис: останавливает приложение по нажатию клавиши |
+
+## Лаба 3: unit-тесты
+
+```
+dotnet test
+```
+
+В Rider: **Tests → Run All Tests** (или правый клик по `SkipSim.Tests` → Run Unit Tests).
+
+Вся случайность идёт через `IRandomSource`. В тестах её заменяет `ScriptedRandomSource`, который возвращает заранее заданные числа, поэтому тесты детерминированы. Стратегию для тестов на историю наблюдений даёт `QuietStreakStrategy`: она прогуливает предмет, если студент три последних дня был на этой паре и его ни разу не спросили, иначе идёт.
+
+| Тесты | Что проверяют |
+|---|---|
+| `TeacherRuleTests` | Каждое правило: Random50 следует источнику случайности, ConditionalA — вчерашнему предмету A, XorAB — ровно одному из A и Б |
+| `TeachersTests` | В первый день «вчера никого не спрашивали»; «вчера» обновляется каждый день (последовательности на несколько дней) |
+| `RandomRuleProviderTests` | Правила строятся по источнику случайности; у XorAB предмет Б не совпадает с A |
+| `QuietStreakStrategyTests` | Пустая история, стабильно не спрашивали, стабильно спрашивали, смешанная история, предсказуемость, независимость решений по каждому из 6 предметов |
+| `SemesterTests` | Все 4 комбинации «был/не был × спросили/нет»; накопление удовольствия; вылет обнуляет всё и останавливает семестр, дальнейшие дни не обрабатываются |
 
 ## Обозначения пар
 
