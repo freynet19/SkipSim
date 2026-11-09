@@ -4,7 +4,7 @@ public sealed record SemesterResult(
     string StrategyName,
     int TotalPleasure,
     double AveragePleasurePerDay,
-    int DaysSurvived,
+    int DaysPlayed,
     bool Expelled,
-    ClassResult[][] History,
-    int[] DayPleasures);
+    LessonResult[][] History,
+    int[] TotalPleasureByDay);

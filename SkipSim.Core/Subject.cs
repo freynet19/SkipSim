@@ -9,3 +9,10 @@ public enum Subject
     Physics,
     English
 }
+
+public static class Subjects
+{
+    public static readonly Subject[] All = Enum.GetValues<Subject>();
+
+    public static int Count => All.Length;
+}

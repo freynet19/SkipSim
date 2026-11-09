@@ -7,9 +7,6 @@
     "SkipSim.Cli — AlwaysSkip": {
       "commandName": "Project",
       "commandLineArgs": "--strategy always-skip"
-    },
-    "SkipSim.Cli — Interactive": {
-      "commandName": "Project"
     }
   }
 }

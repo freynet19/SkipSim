@@ -8,6 +8,6 @@ public class AlwaysSkipStrategy : ISkipStrategy
 
     public bool[] DecideDay(int day, IReadOnlyStudentHistory history)
     {
-        return new bool[Enum.GetValues<Subject>().Length];
+        return new bool[Subjects.Count];
     }
 }

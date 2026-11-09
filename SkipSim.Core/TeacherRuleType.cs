@@ -2,7 +2,7 @@
 
 public enum TeacherRuleType
 {
-    Random50, // Спросить случайно с вероятностью 50%
-    ConditionalA, // Спросить, если вчера спросили по предмету A
-    XorAB // XOR: спросить, если (A вчера) != (B вчера)
+    Random50,     // ask with probability 50%
+    ConditionalA, // ask if subject A was asked yesterday
+    XorAB         // ask if exactly one of subjects A and B was asked yesterday
 }

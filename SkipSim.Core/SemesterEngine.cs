@@ -9,91 +9,65 @@ public class SemesterEngine
     public SemesterEngine(SemesterConfig? config = null, ITeacherRuleProvider? ruleProvider = null, Random? rng = null)
     {
         _config = config ?? new SemesterConfig();
-        _ruleProvider = ruleProvider ?? new RandomRuleProvider();
         _rng = rng ?? new Random();
+        _ruleProvider = ruleProvider ?? new RandomRuleProvider(_rng);
     }
 
     public SemesterResult Run(ISkipStrategy strategy)
     {
         var rules = _ruleProvider.GetRules(); // indexed by Subject
-        var history = new List<ClassResult[]>();
+        var history = new List<LessonResult[]>();
         var historyView = new StudentHistory(history);
-        var dayPleasures = new List<int>();
-        var accumulatedPleasure = 0;
+        var totalPleasureByDay = new List<int>();
+        var askedYesterday = new bool[Subjects.Count]; // first day: nobody was asked "yesterday"
+        var totalPleasure = 0;
         var expelled = false;
 
         for (var day = 0; day < _config.Days && !expelled; day++)
         {
-            var decisions = strategy.DecideDay(day, historyView);
+            var attended = GetDecisions(strategy, day, historyView);
+            var asked = AskStudent(rules, askedYesterday);
+            var lessons = ResolveLessons(attended, asked);
 
-            var dayResults = new ClassResult[_config.ClassesPerDay];
-            var dayPleasure = 0;
+            expelled = lessons.Any(lesson => lesson.Caught);
+            // Getting caught wipes the whole semester's pleasure, not just today's.
+            totalPleasure = expelled ? 0 : totalPleasure + DayPleasure(lessons);
 
-            // Placeholder entries in case the loop below breaks early on expulsion.
-            for (var i = 0; i < _config.ClassesPerDay; i++) dayResults[i] = new ClassResult(false, null, false);
-
-            for (var subjIdx = 0; subjIdx < _config.ClassesPerDay; subjIdx++)
-            {
-                var attended = decisions[subjIdx];
-                var subjectExpelled = false;
-
-                // The teacher's decision is computed regardless of attendance — that's the only way
-                // an absence can be "caught" (attended + asked would be a normal roll call, not a catastrophe).
-                var wasAskedAYesterday = rules[subjIdx].Type != TeacherRuleType.Random50
-                                          && GetWasAskedYesterday(history, day, rules[subjIdx].ConditionA!.Value);
-                var wasAskedBYesterday = rules[subjIdx].Type == TeacherRuleType.XorAB
-                                          && GetWasAskedYesterday(history, day, rules[subjIdx].ConditionB!.Value);
-                var teacherAsked = rules[subjIdx].ShouldAsk(wasAskedAYesterday, wasAskedBYesterday, _rng);
-
-                // The student only learns wasAsked if they actually attended.
-                bool? wasAsked = attended ? teacherAsked : null;
-
-                if (!attended && teacherAsked)
-                {
-                    expelled = true;
-                    dayPleasure = 0; // wipes today's partial pleasure too, not just the pirozhok
-                    subjectExpelled = true;
-                }
-
-                dayResults[subjIdx] = new ClassResult(attended, wasAsked, subjectExpelled);
-
-                if (!attended && !expelled)
-                    dayPleasure += 1;
-
-                if (expelled)
-                    break;
-            }
-
-            if (!expelled)
-                dayPleasure += 1; // pirozhok
-
-            // Catastrophe wipes the whole semester's pleasure, not just today's.
-            accumulatedPleasure = expelled ? 0 : accumulatedPleasure + dayPleasure;
-
-            history.Add(dayResults);
-            dayPleasures.Add(dayPleasure);
+            history.Add(lessons);
+            totalPleasureByDay.Add(totalPleasure);
+            askedYesterday = asked;
         }
 
-        var daysSurvived = history.Count;
-        var averagePleasurePerDay = daysSurvived > 0
-            ? (double)accumulatedPleasure / daysSurvived
-            : 0.0;
-
+        var daysPlayed = history.Count;
         return new SemesterResult(
             strategy.Name,
-            accumulatedPleasure,
-            averagePleasurePerDay,
-            daysSurvived,
+            totalPleasure,
+            (double)totalPleasure / daysPlayed,
+            daysPlayed,
             expelled,
             history.ToArray(),
-            dayPleasures.ToArray());
+            totalPleasureByDay.ToArray());
     }
 
-    private static bool GetWasAskedYesterday(IReadOnlyList<ClassResult[]> history, int currentDay, Subject subject)
+    private static bool[] GetDecisions(ISkipStrategy strategy, int day, IReadOnlyStudentHistory history)
     {
-        if (currentDay == 0)
-            return false; // First day: nobody was asked "yesterday" by definition.
-
-        return history[currentDay - 1][(int)subject].WasAsked == true;
+        var decisions = strategy.DecideDay(day, history);
+        if (decisions.Length != Subjects.Count)
+            throw new InvalidOperationException(
+                $"Strategy '{strategy.Name}' returned {decisions.Length} decisions on day {day}, expected {Subjects.Count}.");
+        return decisions;
     }
+
+    // Teachers decide regardless of attendance — that's the only way a skip can get caught.
+    private bool[] AskStudent(TeacherRule[] rules, bool[] askedYesterday) =>
+        rules.Select(rule => rule.ShouldAsk(askedYesterday, _rng)).ToArray();
+
+    private static LessonResult[] ResolveLessons(bool[] attended, bool[] asked) =>
+        attended.Select((wasThere, i) => new LessonResult(
+            Attended: wasThere,
+            WasAsked: wasThere ? asked[i] : null, // the student only finds out by being there
+            Caught: !wasThere && asked[i])).ToArray();
+
+    private static int DayPleasure(LessonResult[] lessons) =>
+        lessons.Count(lesson => !lesson.Attended) + 1; // +1 for the pirozhok
 }

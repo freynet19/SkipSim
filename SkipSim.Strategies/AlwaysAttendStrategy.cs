@@ -8,7 +8,7 @@ public class AlwaysAttendStrategy : ISkipStrategy
 
     public bool[] DecideDay(int day, IReadOnlyStudentHistory history)
     {
-        var decisions = new bool[Enum.GetValues<Subject>().Length];
+        var decisions = new bool[Subjects.Count];
         Array.Fill(decisions, true);
         return decisions;
     }

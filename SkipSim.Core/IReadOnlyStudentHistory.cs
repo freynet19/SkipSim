@@ -7,7 +7,7 @@ public interface IReadOnlyStudentHistory
 
     /// <summary>
     ///     Спросили ли по предмету в указанный день — известно только если Attended(day, subject) == true.
-    ///     Если студент прогулял и его не спросили — здесь null.
+    ///     Если информации еще нет то null
     /// </summary>
     bool? WasAsked(int day, Subject subject);
 }
