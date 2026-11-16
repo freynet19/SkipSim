@@ -14,9 +14,10 @@
 
 | Проект | Что внутри |
 |---|---|
-| `SkipSim.Core` | Доменная модель и движок симуляции (`SemesterEngine`), контракт стратегии `ISkipStrategy` / `IReadOnlyStudentHistory` |
-| `SkipSim.Strategies` | Стратегии студента: `AlwaysAttend`, `AlwaysSkip` |
+| `SkipSim.Core` | Доменная модель: семестр, играемый по одному дню (`Semester`), преподаватели и их правила (`Teachers`), контракт стратегии `ISkipStrategy` / `IReadOnlyStudentHistory`. Без NuGet-зависимостей |
+| `SkipSim.Strategies` | Стратегии студента: `AlwaysAttend`, `AlwaysSkip`. Без NuGet-зависимостей |
 | `SkipSim.Cli` | Консольное приложение (лаба 1) |
+| `SkipSim.Worker` | Приложение на Generic Host (лаба 2) |
 
 ## Лаба 1: консольное приложение
 
@@ -29,7 +30,31 @@ dotnet run --project SkipSim.Cli -- --strategy always-skip
 
 В Rider то же самое запускается готовыми профилями `SkipSim.Cli — AlwaysAttend` / `SkipSim.Cli — AlwaysSkip`.
 
-Обозначения в таблице:
+## Лаба 2: Generic Host
+
+Новый день каждые 5 секунд, после каждого дня — общее и среднее удовольствие. Останавливается при вылете, после 100 дней или по нажатию клавиши (`Ctrl+C` тоже работает).
+
+```
+dotnet run --project SkipSim.Worker -- --strategy always-skip
+dotnet run --project SkipSim.Worker -- --strategy always-attend --interval 00:00:00.2 --seed 42
+```
+
+Настройки по умолчанию лежат в `SkipSim.Worker/appsettings.json` (секция `Simulation`); `--strategy`, `--interval` и `--seed` их переопределяют. В Rider есть профили `SkipSim.Worker — …`, включая быстрый (новый день каждые 0.2 с).
+
+Сервисы, подключённые через DI:
+
+| Сервис | Что делает |
+|---|---|
+| `ISkipStrategy` | Стратегия студента, выбирается по имени из настроек |
+| `ITeacherRuleProvider` → `RandomRuleProvider` | Случайные правила преподавателей в начале семестра |
+| `Random` | Общий источник случайности (с `seed` — воспроизводимый прогон) |
+| `Teachers`, `Semester` | Состояние текущего семестра |
+| `TimeProvider` | Часы для интервала между днями |
+| `IDayReporter` → `ConsoleDayReporter` | Вывод в консоль |
+| `SimulationWorker` | Фоновый сервис: играет день, ждёт интервал, останавливает приложение по окончании семестра |
+| `KeyPressWatcher` | Фоновый сервис: останавливает приложение по нажатию клавиши |
+
+## Обозначения пар
 
 | Ячейка | Значение |
 |---|---|
