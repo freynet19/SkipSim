@@ -6,19 +6,33 @@ public sealed class Semester
     public const int DefaultDays = 100;
 
     private readonly ISkipStrategy _strategy;
-    private readonly Teachers _teachers;
-    private readonly List<LessonResult[]> _history = [];
+    private readonly List<LessonResult[]> _history;
     private readonly StudentHistory _historyView;
 
     public Semester(ISkipStrategy strategy, Teachers teachers, int days = DefaultDays)
+        : this(strategy, teachers, days, history: [], totalPleasure: 0, expelled: false)
+    {
+    }
+
+    /// <summary>Continues a semester that was already played up to <paramref name="history" />.Count days.</summary>
+    public Semester(
+        ISkipStrategy strategy, Teachers teachers, int days,
+        IEnumerable<LessonResult[]> history, int totalPleasure, bool expelled)
     {
         _strategy = strategy;
-        _teachers = teachers;
+        _history = history.ToList();
         _historyView = new StudentHistory(_history);
+        Teachers = teachers;
         Days = days;
+        TotalPleasure = totalPleasure;
+        Expelled = expelled;
     }
 
     public string StrategyName => _strategy.Name;
+
+    public Teachers Teachers { get; }
+
+    public IReadOnlyList<LessonResult[]> History => _history;
 
     public int Days { get; }
 
@@ -39,7 +53,7 @@ public sealed class Semester
 
         var day = DaysPlayed;
         var attended = GetDecisions(day);
-        var asked = _teachers.AskToday();
+        var asked = Teachers.AskToday();
         var lessons = ResolveLessons(attended, asked);
 
         Expelled = lessons.Any(lesson => lesson.Caught);

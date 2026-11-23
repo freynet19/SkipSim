@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using SkipSim.Core;
+using SkipSim.Persistence;
 using SkipSim.Strategies;
 using SkipSim.Worker;
 
@@ -11,6 +12,7 @@ var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 
 builder.Configuration.AddCommandLine(args, new Dictionary<string, string>
 {
+    ["--mode"] = $"{SimulationOptions.Section}:Mode",
     ["--strategy"] = $"{SimulationOptions.Section}:Strategy",
     ["--interval"] = $"{SimulationOptions.Section}:DayInterval",
     ["--seed"] = $"{SimulationOptions.Section}:Seed"
@@ -22,19 +24,14 @@ builder.Services.AddOptions<SimulationOptions>()
         $"Unknown strategy. Available: {string.Join(", ", StrategyCatalog.Names)}.")
     .Validate(options => options.DayInterval > TimeSpan.Zero, "DayInterval must be positive.");
 
+var connectionString = builder.Configuration.GetConnectionString("SkipSim")
+                       ?? throw new InvalidOperationException("Connection string 'SkipSim' is missing in appsettings.json.");
+builder.Services.AddDbContextFactory<SkipSimDbContext>(options => SkipSimDbContext.Configure(options, connectionString));
+
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<IRandomSource>(services =>
-{
-    var seed = services.GetRequiredService<IOptions<SimulationOptions>>().Value.Seed;
-    return new SystemRandomSource(seed is null ? new Random() : new Random(seed.Value));
-});
-builder.Services.AddSingleton<ITeacherRuleProvider, RandomRuleProvider>();
-builder.Services.AddSingleton(services => new Teachers(
-    services.GetRequiredService<ITeacherRuleProvider>().GetRules(),
-    services.GetRequiredService<IRandomSource>()));
-builder.Services.AddSingleton(services =>
-    StrategyCatalog.Create(services.GetRequiredService<IOptions<SimulationOptions>>().Value.Strategy)!);
-builder.Services.AddSingleton<Semester>();
+builder.Services.AddSingleton<ISemesterRepository, SemesterRepository>();
+builder.Services.AddSingleton<Func<IRandomSource, ITeacherRuleProvider>>(_ => random => new RandomRuleProvider(random));
+builder.Services.AddSingleton<SemesterSessions>();
 builder.Services.AddSingleton<IDayReporter, ConsoleDayReporter>();
 
 builder.Services.AddHostedService<SimulationWorker>();
@@ -54,4 +51,4 @@ catch (OptionsValidationException ex)
 }
 
 host.Run();
-return 0;
+return Environment.ExitCode; // the worker sets 1 on any failure

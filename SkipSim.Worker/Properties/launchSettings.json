@@ -24,6 +24,14 @@
     "SkipSim.Worker — QuietStreak (fast)": {
       "commandName": "Project",
       "commandLineArgs": "--strategy quiet-streak --interval 00:00:00.2"
+    },
+    "SkipSim.Worker — Resume": {
+      "commandName": "Project",
+      "commandLineArgs": "--mode resume"
+    },
+    "SkipSim.Worker — Resume (fast)": {
+      "commandName": "Project",
+      "commandLineArgs": "--mode resume --interval 00:00:00.2"
     }
   }
 }
