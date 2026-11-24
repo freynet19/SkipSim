@@ -8,7 +8,8 @@ public static class StrategyCatalog
     private static readonly Dictionary<string, Func<ISkipStrategy>> Factories = new(StringComparer.OrdinalIgnoreCase)
     {
         ["always-attend"] = () => new AlwaysAttendStrategy(),
-        ["always-skip"] = () => new AlwaysSkipStrategy()
+        ["always-skip"] = () => new AlwaysSkipStrategy(),
+        ["quiet-streak"] = () => new QuietStreakStrategy()
     };
 
     public static IEnumerable<string> Names => Factories.Keys;

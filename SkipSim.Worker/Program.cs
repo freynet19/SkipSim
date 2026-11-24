@@ -23,15 +23,15 @@ builder.Services.AddOptions<SimulationOptions>()
     .Validate(options => options.DayInterval > TimeSpan.Zero, "DayInterval must be positive.");
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton(services =>
+builder.Services.AddSingleton<IRandomSource>(services =>
 {
     var seed = services.GetRequiredService<IOptions<SimulationOptions>>().Value.Seed;
-    return seed is null ? new Random() : new Random(seed.Value);
+    return new SystemRandomSource(seed is null ? new Random() : new Random(seed.Value));
 });
 builder.Services.AddSingleton<ITeacherRuleProvider, RandomRuleProvider>();
 builder.Services.AddSingleton(services => new Teachers(
     services.GetRequiredService<ITeacherRuleProvider>().GetRules(),
-    services.GetRequiredService<Random>()));
+    services.GetRequiredService<IRandomSource>()));
 builder.Services.AddSingleton(services =>
     StrategyCatalog.Create(services.GetRequiredService<IOptions<SimulationOptions>>().Value.Strategy)!);
 builder.Services.AddSingleton<Semester>();

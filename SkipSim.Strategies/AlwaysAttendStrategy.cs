@@ -2,7 +2,7 @@ using SkipSim.Core;
 
 namespace SkipSim.Strategies;
 
-public class AlwaysAttendStrategy : ISkipStrategy
+public sealed class AlwaysAttendStrategy : ISkipStrategy
 {
     public string Name => "AlwaysAttend";
 

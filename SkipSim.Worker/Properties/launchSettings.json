@@ -9,9 +9,21 @@
       "commandName": "Project",
       "commandLineArgs": "--strategy always-skip"
     },
+    "SkipSim.Worker — QuietStreak": {
+      "commandName": "Project",
+      "commandLineArgs": "--strategy quiet-streak"
+    },
     "SkipSim.Worker — AlwaysAttend (fast)": {
       "commandName": "Project",
       "commandLineArgs": "--strategy always-attend --interval 00:00:00.2"
+    },
+    "SkipSim.Worker — AlwaysSkip (fast)": {
+      "commandName": "Project",
+      "commandLineArgs": "--strategy always-skip --interval 00:00:00.2"
+    },
+    "SkipSim.Worker — QuietStreak (fast)": {
+      "commandName": "Project",
+      "commandLineArgs": "--strategy quiet-streak --interval 00:00:00.2"
     }
   }
 }
