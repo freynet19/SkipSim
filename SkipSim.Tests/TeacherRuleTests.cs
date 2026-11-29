@@ -65,6 +65,28 @@ public class TeacherRuleTests
         Assert.Equal(expected, rule.ShouldAsk(Yesterday(asked.ToArray()), NoRandomness));
     }
 
-    private static bool[] Yesterday(params Subject[] asked) =>
-        Subjects.All.Select(asked.Contains).ToArray();
+    [Fact]
+    public void DependsOn_ListsExactlyTheSubjectsTheRuleLooksAt()
+    {
+        Assert.Empty(new TeacherRule(TeacherRuleType.Random50).DependsOn);
+        Assert.Equal([Subject.Physics], new TeacherRule(TeacherRuleType.ConditionalA, Subject.Physics).DependsOn);
+        Assert.Equal(
+            [Subject.Calculus, Subject.English],
+            new TeacherRule(TeacherRuleType.XorAB, Subject.Calculus, Subject.English).DependsOn);
+    }
+
+    [Theory]
+    [InlineData(TeacherRuleType.ConditionalA)]
+    [InlineData(TeacherRuleType.XorAB)]
+    public void ShouldAsk_OnlyLooksAtDependsOn(TeacherRuleType type)
+    {
+        var rule = new TeacherRule(type, Subject.Calculus, type == TeacherRuleType.XorAB ? Subject.English : null);
+        var lookedAt = new List<Subject>();
+
+        rule.ShouldAsk(subject => { lookedAt.Add(subject); return false; }, NoRandomness);
+
+        Assert.Equal(rule.DependsOn, lookedAt);
+    }
+
+    private static Func<Subject, bool> Yesterday(params Subject[] asked) => asked.Contains;
 }

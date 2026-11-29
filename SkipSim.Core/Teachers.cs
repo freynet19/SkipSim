@@ -22,7 +22,8 @@ public sealed class Teachers
     // Teachers decide regardless of attendance — that's the only way a skip can get caught.
     public bool[] AskToday()
     {
-        var asked = _rules.Select(rule => rule.ShouldAsk(_askedYesterday, _random)).ToArray();
+        var yesterday = _askedYesterday;
+        var asked = _rules.Select(rule => rule.ShouldAsk(subject => yesterday[(int)subject], _random)).ToArray();
         _askedYesterday = asked;
         return asked;
     }
