@@ -12,11 +12,12 @@ public sealed class RandomRuleProvider : ITeacherRuleProvider
     {
         var rules = new TeacherRule[Subjects.Count];
         foreach (var subject in Subjects.All)
-            rules[(int)subject] = CreateRandomRule();
+            rules[(int)subject] = CreateRule();
         return rules;
     }
 
-    private TeacherRule CreateRandomRule()
+    /// <summary>One teacher's rule: a random type, and random subjects A and B where the type needs them.</summary>
+    public TeacherRule CreateRule()
     {
         var type = RuleTypes[_random.Next(RuleTypes.Length)];
         if (type == TeacherRuleType.Random50)

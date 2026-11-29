@@ -10,4 +10,10 @@ public sealed record LessonResult(bool Attended, bool? WasAsked, bool Caught)
     public string Code => Attended
         ? (WasAsked == true ? "A/A" : "A/-")
         : (Caught ? "S/X" : "S");
+
+    /// <summary>What the student learns from a lesson, given whether they came and whether the teacher asked.</summary>
+    public static LessonResult Resolve(bool attended, bool asked) => new(
+        Attended: attended,
+        WasAsked: attended ? asked : null, // the student only finds out by being there
+        Caught: !attended && asked);
 }

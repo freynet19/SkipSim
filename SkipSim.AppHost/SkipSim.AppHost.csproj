@@ -1,0 +1,20 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <!-- Run the AppHost directly, without the Aspire CLI bundle: that launcher tries to install
+             the HTTPS development certificate as trusted, and this project only uses HTTP. -->
+        <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\SkipSim.History\SkipSim.History.csproj"/>
+        <ProjectReference Include="..\SkipSim.Teacher\SkipSim.Teacher.csproj"/>
+        <ProjectReference Include="..\SkipSim.StudentClient\SkipSim.StudentClient.csproj"/>
+        <ProjectReference Include="..\SkipSim.Contracts\SkipSim.Contracts.csproj" IsAspireProjectResource="false"/>
+    </ItemGroup>
+
+</Project>
