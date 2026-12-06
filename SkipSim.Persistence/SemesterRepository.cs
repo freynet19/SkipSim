@@ -44,16 +44,10 @@ public sealed class SemesterRepository(IDbContextFactory<SkipSimDbContext> conte
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var semester = await db.Semesters.SingleAsync(s => s.Id == semesterId, cancellationToken);
 
-        var day = state.History.Count - 1;
-        if (day != semester.DaysPlayed)
-            throw new InvalidOperationException(
-                $"Semester {semesterId} has {semester.DaysPlayed} day(s) saved, so day {semester.DaysPlayed} must be saved next, not day {day}.");
-
-        // The earlier lessons aren't loaded: the collection only carries the new rows, EF Core fills in their semester id.
-        semester.Lessons.AddRange(ToEntities(day, state.History[day]));
+        AppendDayLessons(semester, state);
         UpdateProgress(semester, state, timeProvider.GetUtcNow());
 
-        await db.SaveChangesAsync(cancellationToken); // one SaveChanges = one transaction: the whole day or nothing
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<SemesterState?> LoadAsync(int semesterId, CancellationToken cancellationToken = default)
@@ -101,6 +95,16 @@ public sealed class SemesterRepository(IDbContextFactory<SkipSimDbContext> conte
             .ThenByDescending(s => s.Id)
             .Select(s => (int?)s.Id)
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private static void AppendDayLessons(SemesterEntity semester, SemesterState state)
+    {
+        var day = state.History.Count - 1;
+        if (day != semester.DaysPlayed)
+            throw new InvalidOperationException(
+                $"Semester {semester.Id} has {semester.DaysPlayed} day(s) saved, so day {semester.DaysPlayed} must be saved next, not day {day}.");
+
+        semester.Lessons.AddRange(ToEntities(day, state.History[day]));
     }
 
     private static IEnumerable<LessonEntity> ToEntities(int day, LessonResult[] lessons) =>

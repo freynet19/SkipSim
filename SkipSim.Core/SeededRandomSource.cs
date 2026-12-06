@@ -15,7 +15,12 @@ public sealed class SeededRandomSource : IRandomSource
 
     public ulong State { get; private set; }
 
-    public double NextDouble() => (NextUInt64() >> 11) * (1.0 / (1UL << 53)); // top 53 bits → [0, 1)
+    public double NextDouble()
+    {
+        const int precisionBits = 53; // Number of significant bits in a double.
+        var sample = NextUInt64() >> (64 - precisionBits);
+        return (double)sample / (1UL << precisionBits);
+    }
 
     public int Next(int maxExclusive)
     {
@@ -25,6 +30,8 @@ public sealed class SeededRandomSource : IRandomSource
 
     private ulong NextUInt64()
     {
+        // SplitMix64 advances State once per draw. The remaining steps mix its bits for the output.
+        // Reference implementation: https://prng.di.unimi.it/splitmix64.c
         var z = State += 0x9E3779B97F4A7C15;
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
         z = (z ^ (z >> 27)) * 0x94D049BB133111EB;

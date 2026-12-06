@@ -17,10 +17,8 @@ public sealed class SkipSimDbContext(DbContextOptions<SkipSimDbContext> options)
         model.Entity<SemesterEntity>(semester =>
         {
             semester.ToTable("semesters");
-            semester.Property(s => s.Strategy).HasMaxLength(64);
             semester.HasMany(s => s.Rules).WithOne().HasForeignKey(rule => rule.SemesterId);
             semester.HasMany(s => s.Lessons).WithOne().HasForeignKey(lesson => lesson.SemesterId);
-            semester.HasIndex(s => s.UpdatedAt);
         });
 
         // Enums are stored as text so the tables stay readable in any SQL client.
@@ -28,17 +26,17 @@ public sealed class SkipSimDbContext(DbContextOptions<SkipSimDbContext> options)
         {
             rule.ToTable("teacher_rules");
             rule.HasKey(r => new { r.SemesterId, r.Subject });
-            rule.Property(r => r.Subject).HasConversion<string>().HasMaxLength(32);
-            rule.Property(r => r.Type).HasConversion<string>().HasMaxLength(32);
-            rule.Property(r => r.ConditionA).HasConversion<string>().HasMaxLength(32);
-            rule.Property(r => r.ConditionB).HasConversion<string>().HasMaxLength(32);
+            rule.Property(r => r.Subject).HasConversion<string>();
+            rule.Property(r => r.Type).HasConversion<string>();
+            rule.Property(r => r.ConditionA).HasConversion<string>();
+            rule.Property(r => r.ConditionB).HasConversion<string>();
         });
 
         model.Entity<LessonEntity>(lesson =>
         {
             lesson.ToTable("lessons");
             lesson.HasKey(l => new { l.SemesterId, l.Day, l.Subject });
-            lesson.Property(l => l.Subject).HasConversion<string>().HasMaxLength(32);
+            lesson.Property(l => l.Subject).HasConversion<string>();
         });
     }
 }

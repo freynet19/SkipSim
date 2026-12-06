@@ -17,7 +17,7 @@ namespace SkipSim.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.4")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -33,8 +33,7 @@ namespace SkipSim.Persistence.Migrations
                         .HasColumnName("day");
 
                     b.Property<string>("Subject")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("text")
                         .HasColumnName("subject");
 
                     b.Property<bool>("Attended")
@@ -91,8 +90,7 @@ namespace SkipSim.Persistence.Migrations
 
                     b.Property<string>("Strategy")
                         .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
+                        .HasColumnType("text")
                         .HasColumnName("strategy");
 
                     b.Property<int>("TotalPleasure")
@@ -106,9 +104,6 @@ namespace SkipSim.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_semesters");
 
-                    b.HasIndex("UpdatedAt")
-                        .HasDatabaseName("ix_semesters_updated_at");
-
                     b.ToTable("semesters", (string)null);
                 });
 
@@ -119,24 +114,20 @@ namespace SkipSim.Persistence.Migrations
                         .HasColumnName("semester_id");
 
                     b.Property<string>("Subject")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("text")
                         .HasColumnName("subject");
 
                     b.Property<string>("ConditionA")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("text")
                         .HasColumnName("condition_a");
 
                     b.Property<string>("ConditionB")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("text")
                         .HasColumnName("condition_b");
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("text")
                         .HasColumnName("type");
 
                     b.HasKey("SemesterId", "Subject")
