@@ -8,7 +8,8 @@ namespace SkipSim.ServiceTests;
 
 public class TeacherServiceTests : IDisposable
 {
-    private readonly HistoryApp _history = new();
+    // Long enough for a record still in the queue, short enough for a missing one not to slow the tests down.
+    private readonly HistoryApp _history = new(readTimeout: TimeSpan.FromSeconds(1));
     private readonly Guid _semester = Guid.NewGuid();
 
     public void Dispose() => _history.Dispose();
@@ -41,8 +42,23 @@ public class TeacherServiceTests : IDisposable
         await AttendAsync(client, 1, attending: true);
 
         // Recorded even for the skipped lesson: History knows what the student doesn't.
-        Assert.True(_history.Store.Find(_semester, 0, Subject.English));
-        Assert.False(_history.Store.Find(_semester, 1, Subject.English));
+        Assert.True(await _history.WaitForAsync(_semester, 0, Subject.English));
+        Assert.False(await _history.WaitForAsync(_semester, 1, Subject.English));
+    }
+
+    [Fact]
+    public async Task ReadsYesterday_EvenWhileItsRecordIsStillInTheQueue()
+    {
+        // Calculus's records take a while to reach History; Physics asks whenever Calculus was asked the day before.
+        using var calculus = new TeacherApp(Subject.Calculus, new TeacherRule(TeacherRuleType.Random50),
+            SequenceRandomSource.Asks(true), _history, queueDelay: TimeSpan.FromMilliseconds(300));
+        using var physics = new TeacherApp(
+            Subject.Physics, new TeacherRule(TeacherRuleType.ConditionalA, Subject.Calculus), NoRandomness(), _history);
+
+        await AttendAsync(calculus.CreateClient(), 0, attending: true);
+        var nextDay = await AttendAsync(physics.CreateClient(), 1, attending: true);
+
+        Assert.Equal(new LessonResponse(WasAsked: true, Caught: false), nextDay);
     }
 
     [Fact]
@@ -77,24 +93,23 @@ public class TeacherServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task FailedRecording_IsFinishedByTheRetry_WithTheSameDecision()
+    public async Task FailedPublish_IsAnError_AndTheRetrySendsTheSameDecision()
     {
         // One random number only: a retry that flipped the coin again would run out of numbers.
         using var teacher = new TeacherApp(
-            Subject.English, new TeacherRule(TeacherRuleType.Random50), SequenceRandomSource.Asks(true), _history)
-        {
-            HistoryConnection = inner => new RejectFirstWrite(inner)
-        };
+            Subject.English, new TeacherRule(TeacherRuleType.Random50), SequenceRandomSource.Asks(true), _history);
+        teacher.Queue.FailNextPublish();
         var client = teacher.CreateClient();
 
+        // The student doesn't get an answer History may never learn about.
         var failed = await client.PostAsJsonAsync(Routes.Lesson(_semester, 0), new LessonRequest(true));
-        Assert.False(failed.IsSuccessStatusCode);
-        Assert.Null(_history.Store.Find(_semester, 0, Subject.English));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        Assert.Empty(teacher.Queue.Published);
 
         var retried = await AttendAsync(client, 0, attending: true);
 
         Assert.Equal(new LessonResponse(WasAsked: true, Caught: false), retried);
-        Assert.True(_history.Store.Find(_semester, 0, Subject.English));
+        Assert.True(await _history.WaitForAsync(_semester, 0, Subject.English));
     }
 
     [Fact]
@@ -126,7 +141,7 @@ public class TeacherServiceTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains("Calculus was asked on day 2", await response.Content.ReadAsStringAsync());
-        Assert.Null(_history.Store.Find(_semester, 3, Subject.Physics));
+        Assert.Empty(teacher.Queue.Published);
     }
 
     private async Task<LessonResponse> AttendAsync(HttpClient client, int day, bool attending, Guid? semester = null)
