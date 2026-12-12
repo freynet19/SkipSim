@@ -13,6 +13,7 @@
     <ItemGroup>
         <ProjectReference Include="..\SkipSim.Core\SkipSim.Core.csproj"/>
         <ProjectReference Include="..\SkipSim.Strategies\SkipSim.Strategies.csproj"/>
+        <ProjectReference Include="..\SkipSim.Persistence\SkipSim.Persistence.csproj"/>
     </ItemGroup>
 
 </Project>

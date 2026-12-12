@@ -42,7 +42,7 @@ public class RandomRuleProviderTests
     {
         for (var seed = 0; seed < 1000; seed++)
         {
-            var rules = new RandomRuleProvider(new SystemRandomSource(new Random(seed))).GetRules();
+            var rules = new RandomRuleProvider(new SeededRandomSource((ulong)seed)).GetRules();
 
             Assert.Equal(Subjects.Count, rules.Length);
             Assert.All(rules, rule =>

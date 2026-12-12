@@ -4,7 +4,9 @@ namespace SkipSim.Worker;
 
 public interface IDayReporter
 {
-    void ReportStart(Semester semester, TimeSpan dayInterval);
+    void ReportFailure(string reason);
+
+    void ReportStart(SemesterSession session, TimeSpan dayInterval);
 
     void ReportDay(Semester semester, DayResult day);
 

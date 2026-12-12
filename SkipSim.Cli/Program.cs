@@ -20,7 +20,7 @@ public static class Program
         Console.WriteLine($"Strategy: {strategy.Name}");
         Console.WriteLine();
 
-        var random = new SystemRandomSource();
+        var random = new SeededRandomSource();
         var semester = new Semester(strategy, new Teachers(new RandomRuleProvider(random).GetRules(), random));
         var days = new List<DayResult>();
         while (!semester.IsOver)

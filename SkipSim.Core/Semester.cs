@@ -5,66 +5,49 @@ public sealed class Semester
 {
     public const int DefaultDays = 100;
 
-    private readonly ISkipStrategy _strategy;
-    private readonly Teachers _teachers;
-    private readonly List<LessonResult[]> _history = [];
-    private readonly StudentHistory _historyView;
+    private readonly Student _student;
 
     public Semester(ISkipStrategy strategy, Teachers teachers, int days = DefaultDays)
+        : this(new Student(strategy, days), teachers)
     {
-        _strategy = strategy;
-        _teachers = teachers;
-        _historyView = new StudentHistory(_history);
-        Days = days;
     }
 
-    public string StrategyName => _strategy.Name;
+    /// <summary>Continues a semester that was already played up to <paramref name="history" />.Count days.</summary>
+    public Semester(
+        ISkipStrategy strategy, Teachers teachers, int days,
+        IEnumerable<LessonResult[]> history, int totalPleasure, bool expelled)
+        : this(new Student(strategy, days, history, totalPleasure, expelled), teachers)
+    {
+    }
 
-    public int Days { get; }
+    private Semester(Student student, Teachers teachers)
+    {
+        _student = student;
+        Teachers = teachers;
+    }
 
-    public int DaysPlayed => _history.Count;
+    public Teachers Teachers { get; }
 
-    public int TotalPleasure { get; private set; }
+    public string StrategyName => _student.StrategyName;
 
-    public double AveragePleasurePerDay => DaysPlayed == 0 ? 0 : (double)TotalPleasure / DaysPlayed;
+    public IReadOnlyList<LessonResult[]> History => _student.History;
 
-    public bool Expelled { get; private set; }
+    public int Days => _student.Days;
 
-    public bool IsOver => Expelled || DaysPlayed == Days;
+    public int DaysPlayed => _student.DaysPlayed;
+
+    public int TotalPleasure => _student.TotalPleasure;
+
+    public double AveragePleasurePerDay => _student.AveragePleasurePerDay;
+
+    public bool Expelled => _student.Expelled;
+
+    public bool IsOver => _student.IsOver;
 
     public DayResult PlayDay()
     {
-        if (IsOver)
-            throw new InvalidOperationException("The semester is already over.");
-
-        var day = DaysPlayed;
-        var attended = GetDecisions(day);
-        var asked = _teachers.AskToday();
-        var lessons = ResolveLessons(attended, asked);
-
-        Expelled = lessons.Any(lesson => lesson.Caught);
-        // Getting caught wipes the whole semester's pleasure, not just today's.
-        TotalPleasure = Expelled ? 0 : TotalPleasure + DayPleasure(lessons);
-        _history.Add(lessons);
-
-        return new DayResult(day, lessons, TotalPleasure);
+        var attended = _student.DecideToday();
+        var asked = Teachers.AskToday();
+        return _student.RecordDay(attended.Select((wasThere, i) => LessonResult.Resolve(wasThere, asked[i])).ToArray());
     }
-
-    private bool[] GetDecisions(int day)
-    {
-        var decisions = _strategy.DecideDay(day, _historyView);
-        if (decisions.Length != Subjects.Count)
-            throw new InvalidOperationException(
-                $"Strategy '{_strategy.Name}' returned {decisions.Length} decisions on day {day}, expected {Subjects.Count}.");
-        return decisions;
-    }
-
-    private static LessonResult[] ResolveLessons(bool[] attended, bool[] asked) =>
-        attended.Select((wasThere, i) => new LessonResult(
-            Attended: wasThere,
-            WasAsked: wasThere ? asked[i] : null, // the student only finds out by being there
-            Caught: !wasThere && asked[i])).ToArray();
-
-    private static int DayPleasure(LessonResult[] lessons) =>
-        lessons.Count(lesson => !lesson.Attended) + 1; // +1 for the pirozhok
 }
