@@ -4,6 +4,7 @@ using SkipSim.Teacher;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+builder.AddRabbitMQClient(ServiceNames.Messaging);
 
 builder.Services.AddOptions<TeacherOptions>()
     .Bind(builder.Configuration.GetSection(TeacherOptions.Section))
@@ -15,6 +16,7 @@ builder.Services.AddSingleton<IRandomSource>(_ => new SeededRandomSource());
 builder.Services.AddSingleton<Func<TeacherRule>>(services =>
     new RandomRuleProvider(services.GetRequiredService<IRandomSource>()).CreateRule);
 builder.Services.AddSingleton<TeacherDesk>();
+builder.Services.AddSingleton<IHistoryRecordPublisher, RabbitMqHistoryRecordPublisher>();
 builder.Services.AddHttpClient<HistoryClient>(http => http.BaseAddress = ServiceNames.Address(ServiceNames.History));
 
 var app = builder.Build();
@@ -33,9 +35,9 @@ app.MapPost(Routes.LessonTemplate, async (
         var lesson = await desk.TeachAsync(semesterId, day, request.Attending, history, cancellationToken);
         return Results.Ok(LessonResponse.From(lesson));
     }
-    catch (HistoryGapException ex)
+    catch (Exception ex) when (ex is HistoryGapException or HistoryUnavailableException)
     {
-        return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+        return Results.Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using SkipSim.Contracts;
@@ -8,7 +9,9 @@ namespace SkipSim.ServiceTests;
 
 public class HistoryServiceTests : IDisposable
 {
-    private readonly HistoryApp _history = new();
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromMilliseconds(300);
+
+    private readonly HistoryApp _history = new(ReadTimeout);
     private readonly HttpClient _client;
     private readonly Guid _semester = Guid.NewGuid();
 
@@ -19,27 +22,46 @@ public class HistoryServiceTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task RecordedAnswer_CanBeReadBack(bool asked)
+    public async Task ReceivedRecord_CanBeReadBack(bool asked)
     {
-        var put = await _client.PutAsJsonAsync(Routes.Asked(_semester, 3, Subject.Physics), new AskedRecord(asked));
-        var record = await _client.GetFromJsonAsync<AskedRecord>(Routes.Asked(_semester, 3, Subject.Physics));
+        Assert.True(_history.Handler.Handle(new HistoryRecord(_semester, 3, Subject.Physics, asked)));
 
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
-        Assert.Equal(asked, record!.Asked);
+        var record = await _client.GetFromJsonAsync<HistoryRecord>(Routes.Asked(_semester, 3, Subject.Physics));
+
+        Assert.Equal(new HistoryRecord(_semester, 3, Subject.Physics, asked), record);
     }
 
     [Fact]
-    public async Task NothingRecorded_IsNotFound()
+    public async Task Read_WaitsForARecordStillOnItsWay()
     {
+        using var history = new HistoryApp(TimeSpan.FromSeconds(10));
+        var client = history.CreateClient();
+
+        var read = client.GetAsync(Routes.Asked(_semester, 0, Subject.Physics));
+        await Task.Delay(200);
+        Assert.False(read.IsCompleted);
+        history.Handler.Handle(new HistoryRecord(_semester, 0, Subject.Physics, true));
+        using var response = await read;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True((await response.Content.ReadFromJsonAsync<HistoryRecord>())!.Asked);
+    }
+
+    [Fact]
+    public async Task NothingArrived_IsNotFound_AfterTheTimeout()
+    {
+        var stopwatch = Stopwatch.StartNew();
+
         var response = await _client.GetAsync(Routes.Asked(_semester, 0, Subject.Physics));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.True(stopwatch.Elapsed >= ReadTimeout - TimeSpan.FromMilliseconds(50), $"Answered after {stopwatch.Elapsed}");
     }
 
     [Fact]
     public async Task RecordsAreKeptPerSemesterDayAndSubject()
     {
-        await _client.PutAsJsonAsync(Routes.Asked(_semester, 0, Subject.Physics), new AskedRecord(true));
+        _history.Handler.Handle(new HistoryRecord(_semester, 0, Subject.Physics, true));
 
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(Routes.Asked(Guid.NewGuid(), 0, Subject.Physics))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(Routes.Asked(_semester, 1, Subject.Physics))).StatusCode);
@@ -47,31 +69,37 @@ public class HistoryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RecordingTheSameAnswerAgain_IsAccepted()
+    public void RedeliveredRecord_IsAccepted()
     {
-        await _client.PutAsJsonAsync(Routes.Asked(_semester, 0, Subject.Physics), new AskedRecord(true));
+        var record = new HistoryRecord(_semester, 0, Subject.Physics, true);
+        _history.Handler.Handle(record);
 
-        var again = await _client.PutAsJsonAsync(Routes.Asked(_semester, 0, Subject.Physics), new AskedRecord(true));
-
-        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        Assert.True(_history.Handler.Handle(record));
     }
 
     [Fact]
-    public async Task ChangingARecordedAnswer_IsRejected()
+    public async Task RecordContradictingTheStoredOne_IsDropped()
     {
-        await _client.PutAsJsonAsync(Routes.Asked(_semester, 0, Subject.Physics), new AskedRecord(true));
+        _history.Handler.Handle(new HistoryRecord(_semester, 0, Subject.Physics, true));
 
-        var change = await _client.PutAsJsonAsync(Routes.Asked(_semester, 0, Subject.Physics), new AskedRecord(false));
-        var record = await _client.GetFromJsonAsync<AskedRecord>(Routes.Asked(_semester, 0, Subject.Physics));
+        var accepted = _history.Handler.Handle(new HistoryRecord(_semester, 0, Subject.Physics, false));
+        var record = await _client.GetFromJsonAsync<HistoryRecord>(Routes.Asked(_semester, 0, Subject.Physics));
 
-        Assert.Equal(HttpStatusCode.Conflict, change.StatusCode);
+        Assert.False(accepted);
         Assert.True(record!.Asked);
+    }
+
+    [Fact]
+    public void InvalidRecords_AreDropped()
+    {
+        Assert.False(_history.Handler.Handle(new HistoryRecord(_semester, -1, Subject.Physics, true)));
+        Assert.False(_history.Handler.Handle(new HistoryRecord(_semester, 0, (Subject)99, true)));
     }
 
     [Fact]
     public async Task NegativeDay_IsRejected()
     {
-        var response = await _client.PutAsJsonAsync(Routes.Asked(_semester, -1, Subject.Physics), new AskedRecord(true));
+        var response = await _client.GetAsync(Routes.Asked(_semester, -1, Subject.Physics));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -81,12 +109,17 @@ public class HistoryServiceTests : IDisposable
     [InlineData("99")]
     public async Task UnknownSubject_IsRejected(string subject)
     {
-        var url = $"/semesters/{_semester}/days/0/subjects/{subject}";
+        var response = await _client.GetAsync($"/semesters/{_semester}/days/0/subjects/{subject}");
 
-        var get = await _client.GetAsync(url);
-        var put = await _client.PutAsJsonAsync(url, new AskedRecord(true));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 
-        Assert.Equal(HttpStatusCode.BadRequest, get.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
+    [Fact]
+    public async Task Writing_OverHttp_IsNotPossible()
+    {
+        var response = await _client.PutAsJsonAsync(
+            Routes.Asked(_semester, 0, Subject.Physics), new HistoryRecord(_semester, 0, Subject.Physics, true));
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
 }

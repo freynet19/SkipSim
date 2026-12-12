@@ -1,16 +1,18 @@
 using Microsoft.Extensions.Options;
+using SkipSim.Contracts;
 using SkipSim.Core;
 
 namespace SkipSim.Teacher;
 
 /// <summary>
 ///     One subject's teacher. For every semester it draws a hidden rule on the first lesson, then decides once a day
-///     whether to ask: it reads yesterday from the History service and records today's decision there.
+///     whether to ask: it reads yesterday from the History service and sends today's decision there through the queue.
 /// </summary>
 public sealed class TeacherDesk(
     IOptions<TeacherOptions> options,
     Func<TeacherRule> drawRule,
     IRandomSource random,
+    IHistoryRecordPublisher publisher,
     ILogger<TeacherDesk> logger)
 {
     private readonly Dictionary<Guid, (TeacherRule Rule, Dictionary<int, bool> AskedByDay)> _semesters = [];
@@ -27,6 +29,8 @@ public sealed class TeacherDesk(
         try
         {
             var asked = await DecideAsync(semesterId, day, history, cancellationToken);
+            // A retry republishes the cached decision if the previous publish failed.
+            await publisher.PublishAsync(new HistoryRecord(semesterId, day, Subject, asked), cancellationToken);
             return LessonResult.Resolve(attending, asked);
         }
         finally
@@ -57,9 +61,6 @@ public sealed class TeacherDesk(
                 semesterId, day, Subject, asked ? "asks" : "doesn't ask");
         }
 
-        // Recording the same answer again is harmless, so it is done on every request:
-        // if an earlier request decided but failed to record, the retry records it.
-        await history.RecordAskedAsync(semesterId, day, Subject, asked, cancellationToken);
         return asked;
     }
 }

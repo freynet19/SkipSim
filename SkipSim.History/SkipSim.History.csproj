@@ -11,4 +11,8 @@
         <ProjectReference Include="..\SkipSim.ServiceDefaults\SkipSim.ServiceDefaults.csproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <PackageReference Include="Aspire.RabbitMQ.Client" Version="13.6.5"/>
+    </ItemGroup>
+
 </Project>
