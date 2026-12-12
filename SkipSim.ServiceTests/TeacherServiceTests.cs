@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using SkipSim.StudentClient;
 using SkipSim.Contracts;
 using SkipSim.Core;
 using SkipSim.ServiceTests.Infrastructure;
@@ -131,7 +133,7 @@ public class TeacherServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task MissingYesterday_IsAConflict_NotAGuess()
+    public async Task MissingYesterday_ReturnsServiceUnavailableWithoutPublishing()
     {
         using var teacher = new TeacherApp(
             Subject.Physics, new TeacherRule(TeacherRuleType.ConditionalA, Subject.Calculus), NoRandomness(), _history);
@@ -139,9 +141,39 @@ public class TeacherServiceTests : IDisposable
 
         var response = await client.PostAsJsonAsync(Routes.Lesson(_semester, 3), new LessonRequest(true));
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Contains("Calculus was asked on day 2", await response.Content.ReadAsStringAsync());
         Assert.Empty(teacher.Queue.Published);
+    }
+
+    [Fact]
+    public async Task StudentRetriesTheLesson_WhenYesterdayArrivesAfterTheFirstReadTimeout()
+    {
+        using var history = new HistoryApp(TimeSpan.FromMilliseconds(100));
+        using var teacher = new TeacherApp(
+            Subject.Physics, new TeacherRule(TeacherRuleType.ConditionalA, Subject.Calculus), NoRandomness(), history);
+        var services = new ServiceCollection();
+        var retries = 0;
+        services.AddHttpClient(ServiceNames.Teacher(Subject.Physics), http => http.BaseAddress = teacher.Server.BaseAddress)
+            .ConfigurePrimaryHttpMessageHandler(() => teacher.Server.CreateHandler())
+            .AddStandardResilienceHandler(options =>
+            {
+                options.Retry.Delay = TimeSpan.Zero;
+                options.Retry.OnRetry = _ =>
+                {
+                    retries++;
+                    history.Handler.Handle(new HistoryRecord(_semester, 0, Subject.Calculus, true));
+                    return ValueTask.CompletedTask;
+                };
+            });
+        using var provider = services.BuildServiceProvider();
+        var student = new TeacherClient(provider.GetRequiredService<IHttpClientFactory>());
+
+        var lesson = await student.AttendAsync(_semester, 1, Subject.Physics, true, CancellationToken.None);
+
+        Assert.Equal(1, retries);
+        Assert.True(lesson.WasAsked);
+        Assert.Equal(new HistoryRecord(_semester, 1, Subject.Physics, true), Assert.Single(teacher.Queue.Published));
     }
 
     private async Task<LessonResponse> AttendAsync(HttpClient client, int day, bool attending, Guid? semester = null)

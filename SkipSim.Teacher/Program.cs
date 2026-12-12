@@ -35,11 +35,7 @@ app.MapPost(Routes.LessonTemplate, async (
         var lesson = await desk.TeachAsync(semesterId, day, request.Attending, history, cancellationToken);
         return Results.Ok(LessonResponse.From(lesson));
     }
-    catch (HistoryGapException ex)
-    {
-        return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
-    }
-    catch (HistoryUnavailableException ex)
+    catch (Exception ex) when (ex is HistoryGapException or HistoryUnavailableException)
     {
         return Results.Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
